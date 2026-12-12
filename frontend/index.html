@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Netflix Data Analytics | OTT Content Strategy Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="js/filters.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/dashboard.js" defer></script>
+</head>
+<body>
+  <!-- Sticky Top Navigation & Header -->
+  <header class="site-header">
+    <div class="header-inner container">
+      <div class="brand-block">
+        <span class="brand-badge" aria-hidden="true">N</span>
+        <div>
+          <h1 class="brand-title">Netflix Data Analytics</h1>
+          <p class="brand-subtitle">Interactive OTT Catalog Intelligence, Content Trends &amp; Regional Strategy Dashboard</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Dashboard sections">
+        <a href="#overview" class="nav-link active">Overview</a>
+        <a href="#trends" class="nav-link">Trends</a>
+        <a href="#geography-genres" class="nav-link">Countries &amp; Genres</a>
+        <a href="#formats-ratings" class="nav-link">Formats &amp; Ratings</a>
+        <a href="#explorer" class="nav-link">Dataset Explorer</a>
+      </nav>
+
+      <div class="header-status">
+        <span id="dataset-status-pill" class="status-pill status-loading">Loading data...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Data Connectivity Notice (shown only when JSON hasn't loaded automatically) -->
+    <section id="data-notice" class="data-notice hidden" role="status" aria-live="polite">
+      <div class="notice-text">
+        <h2 id="notice-title">Connect Processed Dataset</h2>
+        <p id="notice-message">
+          Unable to automatically fetch <code>../backend/output/dashboard_data.json</code>.
+          Ensure you have run <code>python backend/src/export_data.py</code> and are serving the project over HTTP (e.g. <code>python -m http.server 8000</code>), or load <code>dashboard_data.json</code> manually below.
+        </p>
+      </div>
+      <div class="notice-actions">
+        <label class="btn btn-primary file-upload-btn" for="json-file-input">
+          Load dashboard_data.json
+          <input id="json-file-input" type="file" accept=".json,application/json" hidden />
+        </label>
+        <button id="retry-fetch-btn" type="button" class="btn btn-secondary">Retry Fetch</button>
+      </div>
+    </section>
+
+    <!-- Interactive Filter Bar -->
+    <section id="filters-panel" class="filters-panel card" aria-label="Interactive dashboard filters">
+      <div class="filters-header">
+        <div>
+          <h2 class="section-heading">Interactive Filters</h2>
+          <p class="section-subtext">All KPI cards, charts, and the dataset explorer recalculate dynamically on selection.</p>
+        </div>
+        <div class="filter-actions">
+          <span id="filtered-count-badge" class="count-badge">0 titles matched</span>
+          <button id="reset-filters-btn" type="button" class="btn btn-secondary btn-sm">Reset Filters</button>
+        </div>
+      </div>
+
+      <div class="filters-grid">
+        <div class="filter-group">
+          <label for="filter-type">Content Type</label>
+          <select id="filter-type">
+            <option value="ALL">All Types</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filter-year">Release Year</label>
+          <select id="filter-year">
+            <option value="ALL">All Years</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filter-country">Country</label>
+          <select id="filter-country">
+            <option value="ALL">All Countries</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filter-rating">Rating</label>
+          <select id="filter-rating">
+            <option value="ALL">All Ratings</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filter-genre">Genre</label>
+          <select id="filter-genre">
+            <option value="ALL">All Genres</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Summary Boxes -->
+    <section id="overview" class="kpi-section" aria-label="Key Performance Indicators">
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Total Titles</span>
+          <strong id="kpi-total-titles" class="kpi-value">--</strong>
+          <span id="kpi-total-sub" class="kpi-sub">Catalog entries</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Total Movies</span>
+          <strong id="kpi-total-movies" class="kpi-value">--</strong>
+          <span id="kpi-movies-sub" class="kpi-sub">--% of selection</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Total TV Shows</span>
+          <strong id="kpi-total-tv" class="kpi-value">--</strong>
+          <span id="kpi-tv-sub" class="kpi-sub">--% of selection</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Countries Represented</span>
+          <strong id="kpi-countries" class="kpi-value">--</strong>
+          <span class="kpi-sub">Unique production markets</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Total Genres</span>
+          <strong id="kpi-genres" class="kpi-value">--</strong>
+          <span class="kpi-sub">Distinct catalog categories</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Latest Release Year</span>
+          <strong id="kpi-latest-year" class="kpi-value">--</strong>
+          <span id="kpi-latest-sub" class="kpi-sub">Most recent release</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- Visualization Section 1: Format Mix & Growth Trends -->
+    <section id="trends" class="charts-section">
+      <div class="section-title-row">
+        <div>
+          <h2 class="section-heading">Catalog Composition &amp; Growth Trends</h2>
+          <p class="section-subtext">Format share, annual addition trajectory, and monthly seasonality across the catalog.</p>
+        </div>
+      </div>
+
+      <div class="charts-grid charts-grid-2-1">
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>Year-wise Content Growth</h3>
+            <span class="chart-tag">Yearly Additions (Movies vs TV Shows)</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-yearly-growth"></canvas>
+          </div>
+        </article>
+
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>Movies vs TV Shows</h3>
+            <span class="chart-tag">Catalog Share</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-type-split"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <div class="charts-grid charts-grid-1">
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>Monthly Content Additions</h3>
+            <span class="chart-tag">Seasonal Release Cadence (Jan – Dec)</span>
+          </div>
+          <div class="chart-canvas-wrap chart-canvas-sm">
+            <canvas id="chart-monthly-additions"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Visualization Section 2: Countries & Genres -->
+    <section id="geography-genres" class="charts-section">
+      <div class="section-title-row">
+        <div>
+          <h2 class="section-heading">Geographic Footprint &amp; Genre Landscape</h2>
+          <p class="section-subtext">Leading content-producing nations, format specialization by country, and top catalog genres.</p>
+        </div>
+      </div>
+
+      <div class="charts-grid charts-grid-2">
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>Top 10 Countries</h3>
+            <span class="chart-tag">Total Title Contributions</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-top-countries"></canvas>
+          </div>
+        </article>
+
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>Country-wise Content Comparison</h3>
+            <span class="chart-tag">Movies vs TV Shows (Top 10)</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-country-comparison"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <div class="charts-grid charts-grid-1">
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>Top 10 Genres</h3>
+            <span class="chart-tag">Most Frequent Categories</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-top-genres"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Visualization Section 3: Ratings & Duration / Seasons -->
+    <section id="formats-ratings" class="charts-section">
+      <div class="section-title-row">
+        <div>
+          <h2 class="section-heading">Ratings, Runtimes &amp; Season Profiles</h2>
+          <p class="section-subtext">Maturity rating distribution, movie runtime spread, and serialized TV Show longevity.</p>
+        </div>
+      </div>
+
+      <div class="charts-grid charts-grid-3">
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>Rating Distribution</h3>
+            <span class="chart-tag">Audience Maturity Tiers</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-ratings"></canvas>
+          </div>
+        </article>
+
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>Movie Duration Distribution</h3>
+            <span class="chart-tag">Runtime Histogram (Minutes)</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-movie-duration"></canvas>
+          </div>
+        </article>
+
+        <article class="chart-card card">
+          <div class="chart-header">
+            <h3>TV Show Season Distribution</h3>
+            <span class="chart-tag">Series Season Depth</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-tv-seasons"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Dataset Explorer -->
+    <section id="explorer" class="explorer-section card">
+      <div class="explorer-header">
+        <div>
+          <h2 class="section-heading">Dataset Explorer</h2>
+          <p class="section-subtext">Search, sort, and paginate through filtered catalog records.</p>
+        </div>
+        <div class="explorer-controls">
+          <input
+            id="table-search"
+            type="search"
+            class="search-input"
+            placeholder="Search by Show ID, Title, Director, Country, Genre..."
+            aria-label="Search catalog table"
+          />
+          <select id="table-page-size" class="page-size-select" aria-label="Rows per page">
+            <option value="10">10 / page</option>
+            <option value="25" selected>25 / page</option>
+            <option value="50">50 / page</option>
+            <option value="100">100 / page</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table id="catalog-table" class="catalog-table">
+          <thead>
+            <tr>
+              <th data-sort="show_id" class="sortable">Show ID <span class="sort-icon"></span></th>
+              <th data-sort="title" class="sortable">Title <span class="sort-icon"></span></th>
+              <th data-sort="type" class="sortable">Type <span class="sort-icon"></span></th>
+              <th data-sort="director" class="sortable">Director <span class="sort-icon"></span></th>
+              <th data-sort="primary_country" class="sortable">Country <span class="sort-icon"></span></th>
+              <th data-sort="release_year" class="sortable">Release Year <span class="sort-icon"></span></th>
+              <th data-sort="rating" class="sortable">Rating <span class="sort-icon"></span></th>
+              <th data-sort="duration_value" class="sortable">Duration <span class="sort-icon"></span></th>
+              <th data-sort="primary_genre" class="sortable">Genre <span class="sort-icon"></span></th>
+            </tr>
+          </thead>
+          <tbody id="catalog-table-body">
+            <tr>
+              <td colspan="9" class="empty-cell">Waiting for dataset...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar">
+        <span id="pagination-info" class="pagination-info">Showing 0 to 0 of 0 entries</span>
+        <div class="pagination-buttons">
+          <button id="prev-page-btn" type="button" class="btn btn-secondary btn-sm" disabled>Previous</button>
+          <span id="page-indicator" class="page-indicator">Page 1 of 1</span>
+          <button id="next-page-btn" type="button" class="btn btn-secondary btn-sm" disabled>Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Netflix Data Analytics &mdash; Python, Pandas, Matplotlib, Seaborn &amp; Chart.js</span>
+      <span id="footer-generated-at">Dataset timestamp: --</span>
+    </div>
+  </footer>
+</body>
+</html>
